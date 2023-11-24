@@ -1,3 +1,6 @@
+"""
+This is just a helper to setup preferences so that RCall will use CondaPkg's R.
+"""
 using CondaPkg
 using Preferences
 using Libdl

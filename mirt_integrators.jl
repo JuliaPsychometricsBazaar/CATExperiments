@@ -1,3 +1,10 @@
+"""
+This script benchmarks different integrators for the MIRT model.
+
+It is quite out of date, and just uses adaptive integrators.
+
+It should probably be updated or mothballed.
+"""
 using StatsBase: rle
 import Random
 import JSON3

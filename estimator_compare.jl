@@ -1,3 +1,6 @@
+"""
+This example compares different ability estimators for a CAT.
+"""
 using Base.Filesystem
 using ComputerAdaptiveTesting
 using FittedItemBanks.DummyData: std_normal

@@ -1,3 +1,6 @@
+"""
+This benchmark constructs a decision tree for a specified next item rule on a random 4PL item bank.
+"""
 using ComputerAdaptiveTesting.Aggregators
 using PsychometricsBazaarBase.Integrators
 using FittedItemBanks.DummyData: dummy_full, std_normal, std_mv_normal

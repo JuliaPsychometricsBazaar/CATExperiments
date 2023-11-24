@@ -1,3 +1,6 @@
+"""
+This script compares next item rules versus a random baseline. It's a bit out of date.
+"""
 using Random
 
 using ComputerAdaptiveTesting.Aggregators

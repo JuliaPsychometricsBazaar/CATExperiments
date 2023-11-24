@@ -1,3 +1,6 @@
+"""
+This benchmark compares a 4PL model in linear and log space.
+"""
 using ComputerAdaptiveTesting.Aggregators
 using ComputerAdaptiveTesting.Aggregators: FunctionProduct
 using PsychometricsBazaarBase.Integrators

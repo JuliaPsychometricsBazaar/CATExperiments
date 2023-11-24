@@ -1,3 +1,6 @@
+"""
+Interactive test of KernSmoothIRT
+"""
 using Base.Filesystem
 using ComputerAdaptiveTesting
 using FittedItemBanks

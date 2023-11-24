@@ -1,3 +1,6 @@
+"""
+This script exports a random item bank to a parquet file.
+"""
 using ComputerAdaptiveTesting.Aggregators
 using PsychometricsBazaarBase.Integrators
 using FittedItemBanks.DummyData: dummy_full, std_normal, std_mv_normal
