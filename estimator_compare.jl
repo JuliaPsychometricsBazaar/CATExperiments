@@ -12,7 +12,7 @@ using FittedItemBanks
 using PsychometricsBazaarBase.Integrators
 using PsychometricsBazaarBase.Optimizers
 import PsychometricsBazaarBase.IntegralCoeffs
-using CATPlots
+using AdaptiveTestPlots
 using ItemResponseDatasets: prompt_readline
 using ItemResponseDatasets.VocabIQ
 using GLMakie

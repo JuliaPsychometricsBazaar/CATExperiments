@@ -1,7 +1,7 @@
 [deps]
+AdaptiveTestPlots = "d194c7c1-4081-4169-ba52-101f65b44e42"
 AlgebraOfGraphics = "cbdf2221-f076-402e-a563-3d30da359d67"
 BenchmarkTools = "6e4b80f9-dd63-53aa-95a3-0cdb28fa8baf"
-CATPlots = "d194c7c1-4081-4169-ba52-101f65b44e42"
 CairoMakie = "13f3f980-e62b-5c42-98c6-ff1f3baf88f0"
 ComputerAdaptiveTesting = "5a0d4f34-1f62-4a66-80fe-87aba0485488"
 CondaPkg = "992eb4ea-22a4-4c89-a5bb-47a3300528ab"

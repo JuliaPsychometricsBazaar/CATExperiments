@@ -1,6 +1,7 @@
 """
 Interactive test of KernSmoothIRT
 """
+
 using Base.Filesystem
 using ComputerAdaptiveTesting
 using FittedItemBanks
@@ -12,7 +13,7 @@ using ComputerAdaptiveTesting.Aggregators
 using PsychometricsBazaarBase.Integrators
 using PsychometricsBazaarBase.Optimizers
 import PsychometricsBazaarBase.IntegralCoeffs
-using CATPlots
+using AdaptiveTestPlots
 using ItemResponseDatasets: prompt_readline
 using ItemResponseDatasets.VocabIQ
 using RIrtWrappers.KernSmoothIRT

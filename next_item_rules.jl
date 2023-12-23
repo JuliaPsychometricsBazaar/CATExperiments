@@ -9,7 +9,7 @@ using FittedItemBanks.DummyData: dummy_full, std_normal, SimpleItemBankSpec, Std
 using ComputerAdaptiveTesting.Sim: run_random_comparison
 using ComputerAdaptiveTesting.NextItemRules
 using FittedItemBanks
-using CATPlots: compare
+using AdaptiveTestPlots: compare
 
 const next_item_aliases = [keys(catr_next_item_aliases)..., "drule"]
 
