@@ -48,7 +48,7 @@ function main()
     )
     @info "has log" mepv_prior(log_tracked_responses, log_item_bank)
     @time mepv_prior(log_tracked_responses, log_item_bank)
-    3@profile mepv_prior(log_tracked_responses, log_item_bank)
+    @profile mepv_prior(log_tracked_responses, log_item_bank)
 end
 
 if abspath(PROGRAM_FILE) == @__FILE__
