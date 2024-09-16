@@ -1,6 +1,7 @@
-"""
+#=
 This benchmark compares a 4PL model in linear and log space.
-"""
+=#
+
 using ComputerAdaptiveTesting.Aggregators
 using ComputerAdaptiveTesting.Aggregators: FunctionProduct
 using PsychometricsBazaarBase.Integrators
@@ -10,7 +11,7 @@ using FittedItemBanks.DummyData: dummy_full, std_normal, SimpleItemBankSpec, Std
 using ComputerAdaptiveTesting.NextItemRules
 using ComputerAdaptiveTesting.Responses: BareResponses
 using ComputerAdaptiveTesting.Responses: AbilityLikelihood
-using ComputerAdaptiveTesting: LogItemBank
+using ComputerAdaptiveTesting.ItemBanks: LogItemBank
 using FittedItemBanks
 using Random
 using PProf
