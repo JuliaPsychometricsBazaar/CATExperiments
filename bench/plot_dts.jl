@@ -2,8 +2,8 @@ using DuckDB
 using DBInterface
 using Makie
 using DataFrames
-using GLMakie
-using Gadfly
+using CairoMakie
+using AlgebraOfGraphics
 using PrettyTables
 
 
@@ -20,7 +20,7 @@ end
 
 function draw_time_boxplot(df)
     set_default_plot_size(14cm, 20cm)
-    plot_all = Gadfly.plot(df, x=:system_name, y=:time, Geom.boxplot)
+    plot_all = AlgebraOfGraphics.plot(df, x=:system_name, y=:time, Geom.boxplot)
     filter_cond = df[!, :system_name] .∉ Ref(Set((
         "fixedw_20_tm3",
         "fixedw_11_tm3",
@@ -30,7 +30,7 @@ function draw_time_boxplot(df)
     )))
     df_filtered = df[filter_cond, :]
     @show df df_filtered
-    plot_filter = Gadfly.plot(df_filtered, x=:system_name, y=:time, Geom.boxplot)
+    plot_filter = AlgebraOfGraphics.plot(df_filtered, x=:system_name, y=:time, Geom.boxplot)
     vstack(plot_all, plot_filter)
 end
 

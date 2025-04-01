@@ -1,40 +1,30 @@
-using Base
-using ComputerAdaptiveTesting.Aggregators
-using PsychometricsBazaarBase.Integrators
-using FittedItemBanks.DummyData: dummy_full, std_normal, std_mv_normal
-using ComputerAdaptiveTesting.Sim: run_random_comparison
-using ComputerAdaptiveTesting.NextItemRules
-using FittedItemBanks
-using ComputerAdaptiveTesting
-using ComputerAdaptiveTesting.Sim
-using ComputerAdaptiveTesting.NextItemRules
-using ComputerAdaptiveTesting.TerminationConditions
-using ComputerAdaptiveTesting.Aggregators
-using ComputerAdaptiveTesting.Responses: BareResponses
-using FittedItemBanks
-using PsychometricsBazaarBase.Integrators
-using PsychometricsBazaarBase.Optimizers
-import PsychometricsBazaarBase.IntegralCoeffs
-using ItemResponseDatasets.VocabIQ
-import RIrtWrappers
-using RIrtWrappers.Mirt
-using Random
-using Distributions
-using FittedItemBanks.DummyData: dummy_full, std_normal, SimpleItemBankSpec, StdModel4PL, VectorContinuousDomain, OneDimContinuousDomain, BooleanResponse
-using CondaPkg
-import SuperFastCat
-using RCall
+using ComputerAdaptiveTesting: ComputerAdaptiveTesting, Aggregators,
+                               NextItemRules, Responses, Sim,
+                               TerminationConditions, preallocate
+using ComputerAdaptiveTesting.Aggregators: AbilityIntegrator,
+                                           GriddedAbilityTracker,
+                                           LikelihoodAbilityEstimator,
+                                           MeanAbilityEstimator,
+                                           TrackedResponses, track!
+using ComputerAdaptiveTesting.NextItemRules: best_item, catr_next_item_aliases, PointResponseExpectation
+using CondaPkg: CondaPkg
+using Distributions: Distributions
+using FittedItemBanks: FittedItemBanks, ItemBank4PL, ResponseType, SimpleItemBankSpec, responses, StdModel4PL, OneDimContinuousDomain, BooleanResponse
+using ItemResponseDatasets.VocabIQ: VocabIQ
+using JSON3: JSON3
+using RCall: RCall
+using RIrtWrappers: RIrtWrappers
+using RIrtWrappers.Mirt: Mirt
+using Random: Random, Xoshiro
+using CATExperiments: write_info, RandomItemBanks , CatJLSystem, MirtCatSystem, SuperFastCatSystem
+using ComputerAdaptiveTesting.Stateful: StatefulCatConfig
 
-include("../bench/utils.jl")
-include("../utils/RandomItemBanks.jl")
+MirtCat = RIrtWrappers.require_mirtcat()
 
+all_num_items = round.(Int, 10 .^ (1.5:0.25:8))
 
-using .RandomItemBanks
-
-MirtCat = Base.get_extension(RIrtWrappers, :MirtCat)
-@assert MirtCat !== nothing
-
-const all_num_items = round.(Int, 10 .^ (1.5:0.25:8))
+quick = "QUICK" in keys(ENV)
+num_questions = quick ? 10 : 10^8
 
 function item_bank_to_params(item_bank, num_items)
     return [
@@ -45,81 +35,7 @@ function item_bank_to_params(item_bank, num_items)
     ]
 end
 
-struct CatJLSystem{A, B, C}
-    item_bank::A
-    tracked_responses::B
-    next_item_rule::C
-end
-
-function CatJLSystem(params, responses)
-    lh_grid_tracker, next_item_rule = mk_catconfig()
-    item_bank = ItemBank4PL(params...)
-    tracked_responses = TrackedResponses(
-        BareResponses(ResponseType(item_bank), collect(1:10), collect(responses[1:10])),
-        item_bank,
-        lh_grid_tracker
-    )
-    CatJLSystem(item_bank, tracked_responses, next_item_rule)
-end
-
-@inline function (system::CatJLSystem)()
-    track!(system.tracked_responses)
-    system.next_item_rule(system.tracked_responses, system.item_bank)
-end
-
-struct MirtCatSystem{A}
-    mirt_design::A
-end
-
-function MirtCatSystem(params, responses)
-    params_mat = hcat(params...)
-    mirt_design = MirtCat.make_mirtcat(params_mat, "MEPV")[1]
-    for i in 1:10
-        mirt_design = MirtCat.next(mirt_design, i, responses[i])
-    end
-    MirtCatSystem(mirt_design)
-end
-
-@inline function (system::MirtCatSystem)()
-    MirtCat.next_item(system.mirt_design)
-end
-
-struct SuperFastCatSystem{A}
-    state::A
-end
-
-function SuperFastCatSystem(params, responses)
-    params_mat = hcat(params...)
-    state = SuperFastCat.FixedRectSimState(
-        params_mat,
-        i -> responses[i],
-        11;
-        quadpts=61,
-        theta_lo=-6.0f0,
-        theta_hi=6.0f0
-    )
-    SuperFastCat.precompute!(state)
-    for i in 1:10
-        SuperFastCat.advance_next_item!(state, i, responses[i])
-    end
-    SuperFastCatSystem(state)
-end
-
-@inline function (system::SuperFastCatSystem)()
-    SuperFastCat.get_next_item!(system.state)
-end
-
-function mk_catconfig()
-    integrator = even_grid(-6.0, 6.0, 61)
-    lh_ability_est = LikelihoodAbilityEstimator()
-    lh_grid_tracker = GriddedAbilityTracker(lh_ability_est, integrator)
-    ability_integrator = AbilityIntegrator(integrator, lh_grid_tracker)
-    ability_estimator = MeanAbilityEstimator(lh_ability_est, ability_integrator)
-    next_item_rule = preallocate(catr_next_item_aliases["MEPV"](ability_estimator))
-    return (lh_grid_tracker, next_item_rule)
-end
-
-function run(rw, systems, num_items, params, responses; write=true)
+function run_systems(rw, systems, num_items, params, responses; write=true)
     next_systems = []
     for (system_name, mk_system) in systems
         @info "running" system_name num_items
@@ -151,28 +67,48 @@ function run(rw, systems, num_items, params, responses; write=true)
     return next_systems
 end
 
-function main()
+function mk_catjl()
+    return (item_bank) -> {
+        integrator = Integrators.even_grid(-6.0, 6.0, 61)
+        lh_ability_est = LikelihoodAbilityEstimator()
+        lh_grid_tracker = GriddedAbilityTracker(lh_ability_est, integrator)
+        ability_integrator = AbilityIntegrator(integrator, lh_grid_tracker)
+        ability_estimator = MeanAbilityEstimator(lh_ability_est, ability_integrator)
+        next_item_rule = preallocate(catr_next_item_aliases["MEPV"](ability_estimator))
+        return Stateful.StatefulCatConfig(CatRules(;
+            next_item=next_item_rule,
+            termination_condition=RunForeverTerminationCondition(),
+            ability_estimator=ability_estimator
+        ), item_bank)
+    }
+end
+
+function main(outfn)
     rng = Xoshiro(42)
     (full_item_bank, abilities, responses) = dummy_full(
         rng,
         SimpleItemBankSpec(StdModel4PL(), OneDimContinuousDomain(), BooleanResponse());
-        num_questions=10^8,
+        num_questions=num_questions,
         num_testees=1
     )
 
     systems = [
-        ("catjl", CatJLSystem),
+        #("catjl", CatJLSystem),
+        #("mirtcat", MirtCatSystem),
+        #("superfastcat", SuperFastCatSystem),
+        ("catjl", mk_catjl),
         ("mirtcat", MirtCatSystem),
         ("superfastcat", SuperFastCatSystem),
     ]
 
-    open_rec_writer(ARGS[1]) do rw
+    open_rec_writer(outfn) do rw
         withenv() do
             # warmup
-            run(rw, systems, 32, item_bank_to_params(full_item_bank, 32), responses; write=false)
+            sample_size = min(20, num_questions)
+            run_systems(rw, systems, sample_size, item_bank_to_params(full_item_bank, sample_size), responses; write=false)
 
             for num_items in all_num_items
-                next_systems = run(rw, systems, num_items, item_bank_to_params(full_item_bank, num_items), responses)
+                next_systems = run_systems(rw, systems, num_items, item_bank_to_params(full_item_bank, num_items), responses)
                 @info "iterating" systems
                 if isempty(next_systems)
                     break
@@ -184,5 +120,5 @@ function main()
 end
 
 if abspath(PROGRAM_FILE) == @__FILE__
-    main()
+    main(ARGS[1])
 end

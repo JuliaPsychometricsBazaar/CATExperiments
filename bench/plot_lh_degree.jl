@@ -1,6 +1,6 @@
 using DuckDB
 using Makie
-using GLMakie
+using CairoMakie
 using DataFrames
 using DBInterface
 using Parquet

@@ -1,42 +1,32 @@
-using Base
-using ComputerAdaptiveTesting.Aggregators
-using PsychometricsBazaarBase.Integrators
-using FittedItemBanks.DummyData: dummy_full, std_normal, std_mv_normal
-using ComputerAdaptiveTesting.Sim: run_random_comparison
-using ComputerAdaptiveTesting.NextItemRules
-using FittedItemBanks
-using ComputerAdaptiveTesting
-using ComputerAdaptiveTesting.Sim
-using ComputerAdaptiveTesting.NextItemRules
-using ComputerAdaptiveTesting.TerminationConditions
-using ComputerAdaptiveTesting.Aggregators
-using ComputerAdaptiveTesting.Responses: BareResponses
-using FittedItemBanks
-using PsychometricsBazaarBase.Integrators
-using PsychometricsBazaarBase.Optimizers
-import PsychometricsBazaarBase.IntegralCoeffs
-using ItemResponseDatasets.VocabIQ
-import RIrtWrappers
-using RIrtWrappers.Mirt
-using Random
-using Distributions
-using FittedItemBanks.DummyData: dummy_full, std_normal, SimpleItemBankSpec, StdModel4PL, VectorContinuousDomain, OneDimContinuousDomain, BooleanResponse
-using CondaPkg
-import SuperFastCat
-using RCall
-using QuasiMonteCarlo
-
-
-include("../bench/utils.jl")
-include("../utils/RandomItemBanks.jl")
-
-
-using .RandomItemBanks
+using ComputerAdaptiveTesting: ComputerAdaptiveTesting, Aggregators,
+                               NextItemRules, Responses, Sim,
+                               TerminationConditions, preallocate
+using ComputerAdaptiveTesting.Aggregators: AbilityIntegrator,
+                                           LikelihoodAbilityEstimator,
+                                           MeanAbilityEstimator,
+                                           PointAbilityTracker,
+                                           TrackedResponses, track!
+using ComputerAdaptiveTesting.NextItemRules: DRuleItemCriterion, NextItemRule,
+                                             best_item
+using CondaPkg: CondaPkg
+using Distributions: Distributions
+using FittedItemBanks: FittedItemBanks, ItemBankMirt4PL, ResponseType,
+                       SimpleItemBankSpec, responses, StdModel4PL, OneDimContinuousDomain, BooleanResponse
+using ItemResponseDatasets.VocabIQ: VocabIQ
+using JSON3: JSON3
+using QuasiMonteCarlo: QuasiMonteCarlo
+using RCall: RCall
+using RIrtWrappers.Mirt: Mirt
+using Random: Xoshiro
+using CATExperiments: write_info, RandomItemBanks, CatJLSystem, MirtCatSystem, SuperFastCatSystem, write_rec
 
 MirtCat = Base.get_extension(RIrtWrappers, :MirtCat)
 @assert MirtCat !== nothing
 
-const all_num_items = round.(Int, 10 .^ (1.5:0.25:8))
+all_num_items = round.(Int, 10 .^ (1.5:0.25:8))
+
+quick = "QUICK" in keys(ENV)
+num_questions = quick ? 10 : 10^8
 
 function item_bank_to_params(item_bank, num_items)
     return (
@@ -47,66 +37,20 @@ function item_bank_to_params(item_bank, num_items)
     )
 end
 
-struct CatJLSystem{A, B, C}
-    item_bank::A
-    tracked_responses::B
-    next_item_rule::C
-end
-
-function CatJLSystem(params, responses)
-    lh_grid_tracker, next_item_rule = mk_catconfig()
-    @info "CatJLSystem" next_item_rule 
-    item_bank = ItemBankMirt4PL(params...)
-    tracked_responses = TrackedResponses(
-        BareResponses(ResponseType(item_bank), collect(1:10), collect(responses[1:10])),
-        item_bank,
-        lh_grid_tracker
-    )
-    CatJLSystem(item_bank, tracked_responses, next_item_rule)
-end
-
-@inline function (system::CatJLSystem)()
-    track!(system.tracked_responses)
-    system.next_item_rule(system.tracked_responses, system.item_bank)
-end
-
-struct MirtCatSystem{A, R}
-    mirt_design::A
-    responses::R
-end
-
-function MirtCatSystem(params::Tuple, responses)
-    params_mat = hcat(params[1], transpose(params[2]), params[3], params[4])
-    # DRule as implemented by CatJL is actually postposterior DRule
-    mirt_design = MirtCat.make_mirtcat(params_mat)[1]
-    for i in 1:10
-        mirt_design = MirtCat.next(mirt_design, i, responses[i])
-    end
-    MirtCatSystem(mirt_design, responses)
-end
-
-@inline function (system::MirtCatSystem)()
-    idx = MirtCat.next_item(system.mirt_design, "DPrule")
-    idx_jl = RCall.rcopy(idx)
-    # Fair comparison since we measure the tracking cost for CatJL
-    MirtCat.next(system.mirt_design, idx, system.responses[idx_jl])
-    idx
-end
-
 function mk_catconfig()
-    integrator = even_grid([-6.0, -6.0], [6.0, 6.0], 31)
+    integrator = Integrators.even_grid([-6.0, -6.0], [6.0, 6.0], 31)
     lh_ability_est = LikelihoodAbilityEstimator()
     #lh_grid_tracker = GriddedAbilityTracker(lh_ability_est, integrator)
     ability_integrator = AbilityIntegrator(integrator)
     ability_estimator = MeanAbilityEstimator(lh_ability_est, ability_integrator)
     next_item_rule = preallocate(NextItemRule(DRuleItemCriterion(ability_estimator)))
     # XXX: This is bad that preallocate breaks maybe_tracked_ability_estimate
-    lh_point_tracker = PointAbilityTracker(next_item_rule.criterion.ability_estimator, [NaN, NaN])
+    lh_point_tracker = PointAbilityTracker(ability_estimator, [NaN, NaN])
     @info "mk_catconfig" lh_point_tracker
     return (lh_point_tracker, next_item_rule)
 end
 
-function run(rw, systems, num_items, params, responses; write=true)
+function run_systems(rw, systems, num_items, params, responses; write=true)
     next_systems = []
     for (system_name, mk_system) in systems
         @info "running" system_name num_items
@@ -157,13 +101,13 @@ function run(rw, systems, num_items, params, responses; write=true)
     return next_systems
 end
 
-function main()
+function main(outfn)
     rng = Xoshiro(42)
     (full_item_bank, abilities, responses) = dummy_full(
         rng,
         SimpleItemBankSpec(StdModel4PL(), VectorContinuousDomain(), BooleanResponse()),
         2;
-        num_questions=10^8,
+        num_questions=num_questions,
         num_testees=1
     )
     @info "main" full_item_bank
@@ -173,13 +117,13 @@ function main()
         ("mirtcat", MirtCatSystem),
     ]
 
-    open_rec_writer(ARGS[1]) do rw
+    open_rec_writer(outfn) do rw
         withenv() do
             # warmup
-            run(rw, systems, 32, item_bank_to_params(full_item_bank, 32), responses; write=false)
+            run_systems(rw, systems, 32, item_bank_to_params(full_item_bank, 32), responses; write=false)
 
             for num_items in all_num_items
-                next_systems = run(rw, systems, num_items, item_bank_to_params(full_item_bank, num_items), responses)
+                next_systems = run_systems(rw, systems, num_items, item_bank_to_params(full_item_bank, num_items), responses)
                 @info "iterating" systems
                 if isempty(next_systems)
                     break
@@ -191,5 +135,5 @@ function main()
 end
 
 if abspath(PROGRAM_FILE) == @__FILE__
-    main()
+    main(ARGS[1])
 end

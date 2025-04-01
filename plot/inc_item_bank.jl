@@ -1,9 +1,9 @@
-using Parquet2
-using CairoMakie
-using DataFrames
-using Parquet2: Dataset
-using AlgebraOfGraphics
-using Loess
+using AlgebraOfGraphics: AlgebraOfGraphics, data, draw, mapping, nonnumeric,
+                         set_aog_theme!, smooth, visual
+using CairoMakie: CairoMakie, Scatter, save
+using DataFrames: DataFrames, DataFrame, groupby
+using Loess: Loess, predict
+using Parquet2: Parquet2
 
 
 function load(inf)
@@ -22,7 +22,8 @@ function main()
     #ax = Axis(fig[1, 1])
     #scatter!(ax, df[!, :num_items], df[!, :time])
     specs = data(df) * mapping(:num_items, :time, color=:system_name => nonnumeric) * (smooth() + visual(Scatter))
-    specs += mapping([0.5], [0.5]) * visual(HLines, linestyle = :dash)
+    # ERROR: LoadError: No aesthetic mapping defined yet for plot type Plot{Makie.hlines} with scientific eltypes (AlgebraOfGraphics.Continuous(), AlgebraOfGraphics.Continuous()). AlgebraOfGraphics can only use plot types if it is told which attributes and input arguments map to which aesthetics like color, markersize or linewidth for example.
+    #specs += mapping([0.5], [0.5]) * visual(HLines, linestyle = :dash)
     fig = draw(
         specs;
         axis = (
@@ -31,14 +32,17 @@ function main()
                 (-0.05, 1.0)
             ),
             xscale = log10,
-            xlabel = "Number of items", 
+            xlabel = "Number of items",
             xtickformat = "{:.2f}",
             ylabel = "Runtime"
         ),
     )
     for ((system_name,), grp_df) in pairs(groupby(df, :system_name))
-        model = Loess.loess(grp_df[!, :num_items], grp_df[!, :time]; span=0.75, degree=2)
-        xs = round.(Int, 10 .^ range(2, log10(grp_df[!, :num_items][end]), length=1000))
+        num_items = grp_df[!, :num_items]
+        model = Loess.loess(num_items, grp_df[!, :time]; span=0.75, degree=2)
+        start = grp_df[!, :num_items][1]
+        endval = grp_df[!, :num_items][end]
+        xs = range(start, endval, length=1000)
         preds = predict(model, xs)
         min_idx = argmin(abs.(preds .- 0.5))
         num_items = xs[min_idx]

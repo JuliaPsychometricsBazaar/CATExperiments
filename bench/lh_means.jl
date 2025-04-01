@@ -1,5 +1,5 @@
 using Makie
-using GLMakie
+using CairoMakie
 using Random
 using SuperFastCat
 using SuperFastCat: ProgQuadGKDecisionTreeGenerationState, responses_idx, bintree_depth, questions, theta_lo, theta_hi, calc_ability, responses, next!, precompute!

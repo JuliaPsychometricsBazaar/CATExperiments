@@ -1,6 +1,6 @@
 using Parquet2
 using Makie
-using GLMakie
+using CairoMakie
 using DataFrames
 using Parquet2: Dataset
 

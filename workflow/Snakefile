@@ -15,6 +15,18 @@ rule record_inc_item_bank_2dim:
     shell:
         "julia --project=. record/inc_item_bank_2dim.jl {output}"
 
+rule record_agrees_with_mirtcat_4pl:
+    output:
+        "work/jsonls/agrees_with_mirtcat_4pl.jsonl"
+    shell:
+        "julia --project=. record/agrees_with_mirtcat_4pl.jl {output}"
+
+rule record_agrees_with_mirtcat_2d:
+    output:
+        "work/jsonls/agrees_with_mirtcat_2d.jsonl"
+    shell:
+        "julia --project=. record/agrees_with_mirtcat_2d.jl {output}"
+
 rule proc_inc_item_bank:
     input:
         "work/jsonls/inc_item_bank_{var}.jsonl"
@@ -23,6 +35,22 @@ rule proc_inc_item_bank:
     shell:
         "./proc/inc_item_bank.sh {input} {output}"
 
+rule proc_agrees_with_mirtcat_4pl:
+    input:
+        "work/jsonls/agrees_with_mirtcat_4pl.jsonl"
+    output:
+        "work/parquet/agrees_with_mirtcat_4pl.duckdb"
+    shell:
+        "./proc/agreement.sh {input} {output}"
+
+rule proc_agrees_with_mirtcat_2d:
+    input:
+        "work/jsonls/agrees_with_mirtcat_2d.jsonl"
+    output:
+        "work/parquet/agrees_with_mirtcat_2d.duckdb"
+    shell:
+        "./proc/agreement.sh {input} {output}"
+
 rule plot_inc_item_bank:
     input:
         "work/parquet/inc_item_bank_{var}.parquet"
@@ -30,3 +58,19 @@ rule plot_inc_item_bank:
         "work/plots/inc_item_bank_{var}.png"
     shell:
         "julia --project=. plot/inc_item_bank.jl {input} {output}"
+
+rule plot_agrees_with_mirtcat_4pl:
+    input:
+        "work/parquet/agrees_with_mirtcat_4pl.duckdb"
+    output:
+        directory("work/plots/agrees_ability_4pl")
+    shell:
+        "julia --project=. plot/agrees_ability.jl {input} {output}"
+
+rule plot_agrees_with_mirtcat_2d:
+    input:
+        "work/parquet/agrees_with_mirtcat_2d.duckdb"
+    output:
+        directory("work/plots/agrees_ability_2d")
+    shell:
+        "julia --project=. plot/agrees_ability.jl {input} {output}"
