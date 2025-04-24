@@ -3,7 +3,7 @@ using AlgebraOfGraphics: AlgebraOfGraphics, data, draw, mapping, nonnumeric,
 using CairoMakie: CairoMakie, Scatter, save
 using DataFrames: DataFrames, DataFrame, groupby
 using Loess: Loess, predict
-using Parquet2: Parquet2
+using Parquet2: Dataset
 
 
 function load(inf)
@@ -12,8 +12,8 @@ function load(inf)
 end
 
 
-function main()
-    df = load(ARGS[1])
+function main(inf, outf)
+    df = load(inf)
     df[!, :num_items] = Int.(df[!, :num_items])
     df[!, :time] = Float64.(df[!, :time])
     CairoMakie.activate!()
@@ -48,9 +48,9 @@ function main()
         num_items = xs[min_idx]
         println("$system_name: 0.5s @$num_items")
     end
-    save(ARGS[2], fig)
+    save(outf, fig)
 end
 
 if abspath(PROGRAM_FILE) == @__FILE__
-    main()
+    main(ARGS...)
 end

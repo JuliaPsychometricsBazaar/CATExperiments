@@ -1,6 +1,7 @@
 using ComputerAdaptiveTesting: ComputerAdaptiveTesting, Aggregators, CatRules,
                                NextItemRules, Responses, Sim,
-                               TerminationConditions, preallocate
+                               TerminationConditions, preallocate,
+                               Stateful
 using ComputerAdaptiveTesting.Aggregators: AbilityIntegrator,
                                            LikelihoodAbilityEstimator,
                                            MeanAbilityEstimator,
@@ -14,7 +15,7 @@ using ComputerAdaptiveTesting.NextItemRules: AbilityVarianceStateCriterion,
                                              ExpectationBasedItemCriterion,
                                              InformationItemCriterion,
                                              NextItemRule,
-                                             mirtcat_quadpts
+                                             mirtcat_quadpts,
                                              PointResponseExpectation,
                                              DistributionResponseExpectation
 using ComputerAdaptiveTesting.ItemBanks: LogItemBank
@@ -33,14 +34,14 @@ using FittedItemBanks: FittedItemBanks,
 using FittedItemBanks.DummyData: dummy_full
 using JSON3: JSON3
 using RCall: RCall
-using RIrtWrappers: RIrtWrappers
+using RIrtWrappers: require_mirtcat, require_catr
 using CATExperiments: write_info, open_rec_writer
 using PsychometricsBazaarBase: Integrators, Optimizers
 using Random: Xoshiro
 using StatsBase: sample
 
-MirtCat = Base.get_extension(RIrtWrappers, :MirtCat)
-@assert MirtCat !== nothing
+MirtCat = require_mirtcat()
+CatR = require_catr()
 
 quick = "QUICK" in keys(ENV)
 num_questions = quick ? 10 : 200
@@ -125,17 +126,33 @@ function build_catjl_systems(item_bank)
     return retval
 end
 
-function build_mirtcat_systems(mirtcat_item_bank)
+function build_mirtcat_systems(item_bank)
     retval = Dict()
     for criterion in ("MEPV", "MI", "MLWI", "MPWI", "MEI")
         for method in ("EAP", "MAP", "ML", "WLE")
             system_name = Symbol("mirtcat_$(lowercase(criterion))_$(lowercase(method))")
             mirtcat_design = MirtCat.make_mirtcat(
-                mirtcat_item_bank;
+                item_bank;
                 criteria=criterion,
                 method=method
             )[1]
             retval[system_name] = MirtCat.StatefulMirtCatNoRollbacks(mirtcat_design)
+        end
+    end
+    return retval
+end
+
+function build_catr_systems(item_bank)
+    retval = Dict()
+    for criterion in ("MFI", "bOpt", "thOpt", "MLWI", "MPWI", "MEI", "MEPV", "progressive", "proportional", "KL", "KLP", "GDI", "GDIP")
+        for method in ("BM", "ML", "WL", "EAP", "ROB")
+            system_name = Symbol("catr_$(lowercase(criterion))_$(lowercase(method))")
+            retval[system_name] = CatR.StatefulCatR(
+                item_bank;
+                start_item=1,
+                criterion=criterion,
+                method=method,
+            )
         end
     end
     return retval
@@ -158,17 +175,22 @@ function record_4pl(outfn)
         responses[indices, 1]
     )
     strategy = ReplayResponsesExecutionStrategy(replay_responses)
-    mirtcat_params = MirtCat.params_to_mirt_4pl(hcat(item_bank_to_params(item_bank)...))
 
     open_rec_writer(outfn) do rw
         run_comparison(CatComparisonConfig(
             rules=(;
                 build_catjl_systems(item_bank)...,
-                build_mirtcat_systems(mirtcat_params)...
+                build_mirtcat_systems(item_bank)...,
+                build_catr_systems(item_bank)...
             ),
             strategy=strategy,
             callback=info -> write_info(rw, info),
+            skip_callback= (name, cat, phase) -> (
+                (cat isa CatR.StatefulCatR) && (
+                (phase in (:before_ranked_items, :before_item_criteria, :after_ranked_items, :after_item_criteria))
+            )),
             phases=Set((:after_next_item, :after_ranked_items, :after_item_criteria, :after_ability))
+            #skips=Set((
         ))
         # Find the timing
         # Compare the ability estimate

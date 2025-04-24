@@ -7,8 +7,9 @@ PIPELINE_INFOS = [
     (name="inc_item_bank_1dim_4pl", type="inc"),
     (name="inc_item_bank_2dim", type="inc"),
     (name="inc_item_bank_nonparametric", type="inc"),
-    (name="agrees_with_mirtcat_4pl", type="agree"),
-    (name="agrees_with_mirtcat_2d", type="agree"),
+    (name="inc_item_bank_nu", type="inc"),
+    (name="agreement_4pl", type="agree"),
+    (name="agreement_2d", type="agree"),
 ]
 
 SCRIPTS = Dict()
@@ -48,7 +49,7 @@ for info in PIPELINE_INFOS
         plot = ddir("plots", "$(info.name)"; is_dir=true)
         duckdb = ddir("parquet", "$(info.name).duckdb")
         add_script!("proc/$(info.name)", "proc/agreement.sh", jsonl, duckdb)
-        add_julia!("plot/$(info.name)", duckdb, plot; script="plot/agrees_ability.jl")
+        add_julia!("plot/$(info.name)", duckdb, plot; script="plot/agreement.jl")
         PIPELINES[info.name] = ["record/$(info.name)", "proc/$(info.name)", "plot/$(info.name)"]
     end
 end
@@ -103,14 +104,17 @@ function runner_main(script)
         end
         return
     end
+    println("Running pipeline: $script")
     if script in keys(PIPELINES)
         for sub_script in PIPELINES[script]
-            println("Running $sub_script")
+            println("Running named script: $sub_script")
             runner_main(sub_script)
         end
         return
     end
     args = SCRIPTS[script]
+    println("Running script with arguments:")
+    println(join((repr(a) for a in args), " "))
     if endswith(args[1], ".sh")
         run(`$args`)
     else

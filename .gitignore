@@ -10,3 +10,4 @@
 /work/
 /.snakemake/
 /*.Rds
+/data/

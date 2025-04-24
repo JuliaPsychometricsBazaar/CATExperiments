@@ -1,6 +1,8 @@
 [deps]
 gxx_linux-64 = ""
+r-catr = ""
 gcc = ""
+r-devtools = ""
 r = ""
 r-mirtcat = ""
 r-essentials = ""

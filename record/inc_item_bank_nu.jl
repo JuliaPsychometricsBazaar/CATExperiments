@@ -3,11 +3,12 @@ using ComputerAdaptiveTesting: ComputerAdaptiveTesting, Aggregators,
                                TerminationConditions, preallocate
 using ComputerAdaptiveTesting.Aggregators: AbilityIntegrator,
                                            GriddedAbilityTracker,
-                                           LikelihoodAbilityEstimator,
+                                           PriorAbilityEstimator,
                                            MeanAbilityEstimator
 using ComputerAdaptiveTesting.NextItemRules: catr_next_item_aliases
 using ComputerAdaptiveTesting: Comparison
 using CondaPkg: CondaPkg
+CondaPkg.activate!(ENV)
 using Distributions: Distributions
 using FittedItemBanks: FittedItemBanks, SimpleItemBankSpec, responses, StdModel4PL, OneDimContinuousDomain, BooleanResponse
 using FittedItemBanks.DummyData: dummy_full
@@ -21,7 +22,9 @@ using Random: Random, Xoshiro
 using CATExperiments: write_rec, param, ctx
 using ComputerAdaptiveTesting: Stateful
 
-MirtCat = RIrtWrappers.require_mirtcat()
+
+MirtCAT = RIrtWrappers.require_mirtcat()
+CatR = RIrtWrappers.require_catr()
 num_questions = param(10^8, 100)
 sizes = round.(Int, 10 .^ (1.5:0.25:8))
 sizes = [size for size in sizes if size <= num_questions]
@@ -29,25 +32,46 @@ sizes = [size for size in sizes if size <= num_questions]
 function write_next_item(rw, info)
     write_rec(
         rw;
-        quantity="next_item",
+        quantity="runtime",
         system=info.system,
         next_item=info.next_item,
-        time=info.timing.time
+        time=info.timing.time,
+        num_items=info.num_items,
+        system_name=info.system_name
     )
 end
 
-function mk_catjl(item_bank)
+function mk_mk_catjl()
     integrator = Integrators.even_grid(-6.0, 6.0, 61)
-    lh_ability_est = LikelihoodAbilityEstimator()
+    lh_ability_est = PriorAbilityEstimator()
     lh_grid_tracker = GriddedAbilityTracker(lh_ability_est, integrator)
     ability_integrator = AbilityIntegrator(integrator, lh_grid_tracker)
     ability_estimator = MeanAbilityEstimator(lh_ability_est, ability_integrator)
     next_item_rule = preallocate(catr_next_item_aliases["MEPV"](ability_estimator))
-    return Stateful.StatefulCatConfig(CatConfig.CatRules(;
+    # TODO: Add start_item
+    return (item_bank) -> Stateful.StatefulCatConfig(CatConfig.CatRules(;
         next_item=next_item_rule,
         termination_condition=TerminationConditions.RunForeverTerminationCondition(),
         ability_estimator=ability_estimator
     ), item_bank)
+end
+
+function mk_mirtcat(item_bank)
+    MirtCAT.StatefulMirtCatNoRollbacks(MirtCAT.make_mirtcat(
+        item_bank;
+        criteria="MEPV",
+        method="EAP",
+        start_item=1
+    )[1])
+end
+
+function mk_catr(item_bank)
+    CatR.StatefulCatR(
+        item_bank;
+        start_item=1,
+        criterion="MEPV",
+        method="EAP",
+    )
 end
 
 function main(outfn)
@@ -60,12 +84,14 @@ function main(outfn)
     )
 
     systems = (;
-        catjl=mk_catjl(full_item_bank),
-        mirtcat=MirtCat.StatefulMirtCatNoRollbacks(MirtCat.make_mirtcat(full_item_bank; criteria="MEPV")[1])
+        catjl=mk_mk_catjl(),
+        mirtcat=mk_mirtcat,
+        catr=mk_catr,
     )
 
+    @info "responses" responses
     ctx(outfn) do rw
-        strategy = Comparison.IncreaseItemBankSizeExecutionStrategy(full_item_bank, sizes, 0, false, 10)
+        strategy = Comparison.IncreaseItemBankSizeExecutionStrategy(full_item_bank, sizes, responses[:, 1], 10, false, 1.0)
         comparison = Comparison.CatComparisonConfig(;
             rules=systems,
             strategy,
@@ -73,6 +99,7 @@ function main(outfn)
                 after_next_item=(info) -> write_next_item(rw, info),
             )
         )
+        Comparison.run_warmup(comparison)
         Comparison.run_comparison(comparison)
     end
 end
