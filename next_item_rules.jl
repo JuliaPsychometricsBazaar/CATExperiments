@@ -16,11 +16,11 @@ const next_item_aliases = [keys(catr_next_item_aliases)..., "drule"]
 function get_next_item_rule(rule_name)
     if rule_name == "drule"
         integrator = MultiDimFixedGKIntegrator([-6.0, -6.0], [6.0, 6.0], 16)
-        ability_estimator = MeanAbilityEstimator(PriorAbilityEstimator(std_mv_normal(2)), integrator)
+        ability_estimator = MeanAbilityEstimator(PosteriorAbilityEstimator(std_mv_normal(2)), integrator)
         next_item_rule = NextItemRule(DRuleItemCriterion(ability_estimator))
     else
         integrator = FixedGKIntegrator(-6.0, 6.0, 80)
-        ability_estimator = MeanAbilityEstimator(PriorAbilityEstimator(std_normal), integrator)
+        ability_estimator = MeanAbilityEstimator(PosteriorAbilityEstimator(std_normal), integrator)
         next_item_rule = catr_next_item_aliases[rule_name](ability_estimator)
     end
     (ability_estimator, next_item_rule)
@@ -58,7 +58,7 @@ function main()
         comparison = run_random_comparison(next_item_rule, ability_estimator, item_bank, responses, 50)
         show("# $next_item_alias")
         show(compare(comparison))
-        #=run_cat(CatLoopConfig(
+        #=run_cat(CatLoop(
             CatRules(next_item_rule),
             auto
         ))=#

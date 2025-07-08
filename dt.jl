@@ -35,16 +35,16 @@ const next_item_aliases = [keys(catr_next_item_aliases)..., "drule"]
 function get_next_item_rule(rule_name)::Tuple{AbilityEstimator, NextItemRule}
     if rule_name == "drule"
         integrator = MultiDimFixedGKIntegrator([-6.0, -6.0], [6.0, 6.0], 16)
-        ability_estimator = MeanAbilityEstimator(PriorAbilityEstimator(std_mv_normal(2)), integrator)
+        ability_estimator = MeanAbilityEstimator(PosteriorAbilityEstimator(std_mv_normal(2)), integrator)
         next_item_rule = NextItemRule(DRuleItemCriterion(ability_estimator))
     elseif rule_name == "mepv_rect"
         integrator = even_grid(-6.0, 6.0, 39)
-        ability_estimator = MeanAbilityEstimator(PriorAbilityEstimator(std_normal), integrator)
+        ability_estimator = MeanAbilityEstimator(PosteriorAbilityEstimator(std_normal), integrator)
         next_item_rule = preallocate(catr_next_item_aliases["MEPV"](ability_estimator))
         @info "mepv_rect" integrator ability_estimator next_item_rule
     else
         integrator = FixedGKIntegrator(-6.0, 6.0, 80)
-        ability_estimator = MeanAbilityEstimator(PriorAbilityEstimator(std_normal), integrator)
+        ability_estimator = MeanAbilityEstimator(PosteriorAbilityEstimator(std_normal), integrator)
         next_item_rule = catr_next_item_aliases[rule_name](ability_estimator)
     end
     (ability_estimator, next_item_rule)

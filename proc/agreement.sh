@@ -31,4 +31,10 @@ CREATE TABLE item_rankings AS (
     FROM results
     WHERE quantity = 'item_rankings'
 );
+
+CREATE TABLE likelihood AS (
+    SELECT *
+    FROM results
+    WHERE quantity = 'likelihood'
+);
 SQL

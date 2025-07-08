@@ -75,6 +75,8 @@ function proc_timed(timed)
 end
 
 function write_info(rw, info)
+    println("$(info.system): $(info.phase) $(info.timing.time)s")
+    flush(stdout)
     if info.phase == :after_next_item
         write_rec(
             rw;
@@ -113,6 +115,15 @@ function write_info(rw, info)
             items_answered=info.items_answered,
             ability=ability,
             ability_var=ability_var,
+        )
+    elseif info.phase == :after_likelihood
+        write_rec(
+            rw;
+            quantity="likelihood",
+            system=info.system,
+            items_answered=info.items_answered,
+            sample_points=info.sample_points,
+            likelihood=info.likelihood,
         )
     end
 end

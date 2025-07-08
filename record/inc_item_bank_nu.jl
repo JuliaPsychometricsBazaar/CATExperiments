@@ -1,11 +1,11 @@
 using ComputerAdaptiveTesting: ComputerAdaptiveTesting, Aggregators,
-                               CatConfig, NextItemRules,
+                               NextItemRules, CatRules,
                                TerminationConditions, preallocate
 using ComputerAdaptiveTesting.Aggregators: AbilityIntegrator,
                                            GriddedAbilityTracker,
-                                           PriorAbilityEstimator,
+                                           PosteriorAbilityEstimator,
                                            MeanAbilityEstimator
-using ComputerAdaptiveTesting.NextItemRules: catr_next_item_aliases
+using ComputerAdaptiveTesting.Compat.CatR: next_item_aliases
 using ComputerAdaptiveTesting: Comparison
 using CondaPkg: CondaPkg
 CondaPkg.activate!(ENV)
@@ -22,6 +22,9 @@ using Random: Random, Xoshiro
 using CATExperiments: write_rec, param, ctx
 using ComputerAdaptiveTesting: Stateful
 
+const lo = -6.0
+const hi = 6.0
+const pts = 121
 
 MirtCAT = RIrtWrappers.require_mirtcat()
 CatR = RIrtWrappers.require_catr()
@@ -42,16 +45,22 @@ function write_next_item(rw, info)
 end
 
 function mk_mk_catjl()
-    integrator = Integrators.even_grid(-6.0, 6.0, 61)
-    lh_ability_est = PriorAbilityEstimator()
-    lh_grid_tracker = GriddedAbilityTracker(lh_ability_est, integrator)
-    ability_integrator = AbilityIntegrator(integrator, lh_grid_tracker)
-    ability_estimator = MeanAbilityEstimator(lh_ability_est, ability_integrator)
-    next_item_rule = preallocate(catr_next_item_aliases["MEPV"](ability_estimator))
-    # TODO: Add start_item
-    return (item_bank) -> Stateful.StatefulCatConfig(CatConfig.CatRules(;
+    integrator = Integrators.even_grid(lo, hi, pts)
+    ability_distribution = Aggregators.PosteriorAbilityEstimator()
+    tracker = Aggregators.GriddedAbilityTracker(ability_distribution, integrator)
+    ability_integrator = Aggregators.AbilityIntegrator(integrator, tracker)
+    ability_estimator = Aggregators.MeanAbilityEstimator(ability_distribution, ability_integrator)
+    next_item_rule = preallocate(
+        NextItemRules.FixedFirstItem(1,
+            NextItemRules.ItemCriterionRule(
+                ability_estimator,
+                NextItemRules.AbilityVariance(ability_distribution, ability_integrator),
+            )
+        )
+    )
+    return (item_bank) -> Stateful.StatefulCat(CatRules(;
         next_item=next_item_rule,
-        termination_condition=TerminationConditions.RunForeverTerminationCondition(),
+        termination_condition=TerminationConditions.RunForever(),
         ability_estimator=ability_estimator
     ), item_bank)
 end
@@ -61,7 +70,9 @@ function mk_mirtcat(item_bank)
         item_bank;
         criteria="MEPV",
         method="EAP",
-        start_item=1
+        start_item=1,
+        quadpts=pts,
+        theta_range=(lo, hi),
     )[1])
 end
 
@@ -71,6 +82,9 @@ function mk_catr(item_bank)
         start_item=1,
         criterion="MEPV",
         method="EAP",
+        lower=lo,
+        upper=hi,
+        nqp=pts,
     )
 end
 
@@ -89,7 +103,6 @@ function main(outfn)
         catr=mk_catr,
     )
 
-    @info "responses" responses
     ctx(outfn) do rw
         strategy = Comparison.IncreaseItemBankSizeExecutionStrategy(full_item_bank, sizes, responses[:, 1], 10, false, 1.0)
         comparison = Comparison.CatComparisonConfig(;

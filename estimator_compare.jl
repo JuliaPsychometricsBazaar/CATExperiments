@@ -29,7 +29,7 @@ function main()
     integrator = FixedGKIntegrator(-6, 6, 61)
     ability_integrator = AbilityIntegrator(integrator)
     lh_ability_est = LikelihoodAbilityEstimator()
-    prior_ability_est = PriorAbilityEstimator(std_normal)
+    prior_ability_est = PosteriorAbilityEstimator(std_normal)
     optimizer = AbilityOptimizer(OneDimOptimOptimizer(-6.0, 6.0, NelderMead()))
     ability_estimator = ModeAbilityEstimator(prior_ability_est, optimizer)
     grid = -3:0.1:3
@@ -41,11 +41,11 @@ function main()
         MultiAbilityTracker([
             lh_grid_tracker,
             prior_grid_tracker,
-            closed_normal_tracker 
+            closed_normal_tracker
         ]),
         ability_estimator,
-        AbilityVarianceStateCriterion(prior_ability_est, ability_integrator),
-        FixedItemsTerminationCondition(45)
+        AbilityVariance(prior_ability_est, ability_integrator),
+        FixedLength(45)
     )
     function get_response(response_idx, response_name)
         params = item_params(item_bank, response_idx)
@@ -78,7 +78,7 @@ function main()
         println("Press enter to continue")
         readline()
     end
-    loop_config = CatLoopConfig(
+    loop_config = CatLoop(
         rules=rules,
         get_response=get_response,
         new_response_callback=new_response_callback

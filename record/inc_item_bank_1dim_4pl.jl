@@ -17,7 +17,7 @@ using RIrtWrappers: RIrtWrappers
 using RIrtWrappers.Mirt: Mirt
 using Random: Random, Xoshiro
 using CATExperiments: write_info, RandomItemBanks , CatJLSystem, MirtCatSystem, SuperFastCatSystem
-using ComputerAdaptiveTesting.Stateful: StatefulCatConfig
+using ComputerAdaptiveTesting.Stateful: StatefulCatRules
 
 MirtCat = RIrtWrappers.require_mirtcat()
 
@@ -75,9 +75,9 @@ function mk_catjl()
         ability_integrator = AbilityIntegrator(integrator, lh_grid_tracker)
         ability_estimator = MeanAbilityEstimator(lh_ability_est, ability_integrator)
         next_item_rule = preallocate(catr_next_item_aliases["MEPV"](ability_estimator))
-        return Stateful.StatefulCatConfig(CatRules(;
+        return Stateful.StatefulCatRules(CatRules(;
             next_item=next_item_rule,
-            termination_condition=RunForeverTerminationCondition(),
+            termination_condition=RunForever(),
             ability_estimator=ability_estimator
         ), item_bank)
     }

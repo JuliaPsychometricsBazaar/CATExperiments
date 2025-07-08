@@ -4,7 +4,7 @@ using ComputerAdaptiveTesting: ComputerAdaptiveTesting, Aggregators, CatRules,
 using ComputerAdaptiveTesting.Aggregators: LikelihoodAbilityEstimator,
                                            MeanAbilityEstimator,
                                            ModeAbilityEstimator,
-                                           PriorAbilityEstimator,
+                                           PosteriorAbilityEstimator,
                                            distribution_estimator
 using ComputerAdaptiveTesting.Comparison: Comparison, CatComparisonConfig,
                                           ReplayResponsesExecutionStrategy,
@@ -19,7 +19,7 @@ using ComputerAdaptiveTesting.NextItemRules: AbilityCovarianceStateMultiCriterio
                                              TraceScalarizer,
                                              mirtcat_quadpts
 using ComputerAdaptiveTesting.Responses: BareResponses
-using ComputerAdaptiveTesting.TerminationConditions: RunForeverTerminationCondition
+using ComputerAdaptiveTesting.TerminationConditions: RunForever
 using PsychometricsBazaarBase: Integrators, Optimizers
 using FittedItemBanks: FittedItemBanks, ResponseType, SimpleItemBankSpec,
                        VectorContinuousDomain, responses, StdModel4PL, OneDimContinuousDomain, BooleanResponse
@@ -58,7 +58,7 @@ end
 function mk_2d_catjl_abil_ests(numtools)
     # XXX: Copy pasted
     retval = Dict()
-    for (dist_ability_est, maybe_lh) in ((PriorAbilityEstimator(ncomp=2), ""), (LikelihoodAbilityEstimator(), "_lh"))
+    for (dist_ability_est, maybe_lh) in ((PosteriorAbilityEstimator(ncomp=2), ""), (LikelihoodAbilityEstimator(), "_lh"))
         ability_ests = (
             (MeanAbilityEstimator(dist_ability_est, numtools.integrator), "mean"),
             (ModeAbilityEstimator(dist_ability_est, numtools.optimizer), "mode"),
@@ -95,9 +95,9 @@ function build_2d_catjl_systems(item_bank)
     cmps = mk_2d_catjl_components()
     retval = Dict()
     for (nick, (abil_est, next_item_rule)) in pairs(cmps)
-        retval[Symbol("catjl_$(nick)")] = Stateful.StatefulCatConfig(CatRules(;
+        retval[Symbol("catjl_$(nick)")] = Stateful.StatefulCatRules(CatRules(;
                 next_item=next_item_rule,
-                termination_condition=RunForeverTerminationCondition(),
+                termination_condition=RunForever(),
                 ability_estimator=abil_est
             ), item_bank)
     end

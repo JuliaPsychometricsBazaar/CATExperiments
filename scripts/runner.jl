@@ -40,12 +40,12 @@ for info in PIPELINE_INFOS
     jsonl = ddir("jsonls", "$(info.name).jsonl")
     add_julia!("record/$(info.name)", jsonl)
     if info.type == "inc"
-        plot = ddir("plots", "$(info.name).png")
+        plot = ddir("plots", "$(info.name).pdf")
         parquet = ddir("parquet", "$(info.name).parquet")
         add_script!("proc/$(info.name)", "proc/inc_item_bank.sh", jsonl, parquet)
         add_julia!("plot/$(info.name)", parquet, plot; script="plot/inc_item_bank.jl")
         PIPELINES[info.name] = ["record/$(info.name)", "proc/$(info.name)", "plot/$(info.name)"]
-    else
+    else # info.type == "agree"
         plot = ddir("plots", "$(info.name)"; is_dir=true)
         duckdb = ddir("parquet", "$(info.name).duckdb")
         add_script!("proc/$(info.name)", "proc/agreement.sh", jsonl, duckdb)

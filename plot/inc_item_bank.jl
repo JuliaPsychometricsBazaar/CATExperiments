@@ -1,9 +1,14 @@
 using AlgebraOfGraphics: AlgebraOfGraphics, data, draw, mapping, nonnumeric,
-                         set_aog_theme!, smooth, visual
+                         set_aog_theme!, smooth, visual, renamer, direct
 using CairoMakie: CairoMakie, Scatter, save
 using DataFrames: DataFrames, DataFrame, groupby
 using Loess: Loess, predict
 using Parquet2: Dataset
+using LaTeXStrings
+
+using CairoMakie: set_theme!;
+using MakiePublication
+theme_jss(; kwargs...) = theme_acs(; width=6.12619, kwargs...)
 
 
 function load(inf)
@@ -17,25 +22,41 @@ function main(inf, outf)
     df[!, :num_items] = Int.(df[!, :num_items])
     df[!, :time] = Float64.(df[!, :time])
     CairoMakie.activate!()
-    set_aog_theme!()
-    #fig = Figure()
-    #ax = Axis(fig[1, 1])
-    #scatter!(ax, df[!, :num_items], df[!, :time])
-    specs = data(df) * mapping(:num_items, :time, color=:system_name => nonnumeric) * (smooth() + visual(Scatter))
+    set_theme!(theme_jss())
+    specs = data(df) * mapping(
+        :num_items => "Number of items",
+        :time => "Runtime",
+        color=:system_name => (nonnumeric ∘ renamer([
+            "catr" => "catR",
+            "mirtcat" => "mirtCAT",
+            "catjl" => "ComputeAdaptiveTesting.jl",
+        ])) => "System"
+    ) * (
+        (
+            mapping(; linewidth = direct(0.1)) * smooth()
+        ) + visual(Scatter)
+    )
+
     # ERROR: LoadError: No aesthetic mapping defined yet for plot type Plot{Makie.hlines} with scientific eltypes (AlgebraOfGraphics.Continuous(), AlgebraOfGraphics.Continuous()). AlgebraOfGraphics can only use plot types if it is told which attributes and input arguments map to which aesthetics like color, markersize or linewidth for example.
     #specs += mapping([0.5], [0.5]) * visual(HLines, linestyle = :dash)
     fig = draw(
         specs;
         axis = (
             limits = (
-                (32, 10^7),
+                (10, 10^6),
                 (-0.05, 1.0)
             ),
             xscale = log10,
-            xlabel = "Number of items",
+            #xticks = ([10, 100, 1000, 10000, 100000, 1000000], ["10", "10^2", "10^3", "10^4", "10^5", "10^6"]),
+            xlabelpadding = 5,
+            ylabelpadding = 5,
+            #xlabel = "Number of items",
             xtickformat = "{:.2f}",
-            ylabel = "Runtime"
         ),
+        figure = (;
+            figure_padding = 5
+        ),
+        legend = (; position = :bottom)
     )
     for ((system_name,), grp_df) in pairs(groupby(df, :system_name))
         num_items = grp_df[!, :num_items]

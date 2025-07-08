@@ -7,12 +7,15 @@ using DataFrames: DataFrames, DataFrame, Tables, coalesce, disallowmissing,
                   ismissing, nrow, select
 using DimensionalData: DimensionalData, DimArray, Not, DimTable
 using DuckDB: DuckDB, DBInterface
+using Tables: columns
 using Measures: Measures, cm
 using ResumableFunctions: ResumableFunctions, @resumable, @yield
 using StatsPlots: StatsPlots
 using StatsBase: corkendall
 using IterTools: chain
 using AlgebraOfGraphics: AlgebraOfGraphics as AG
+using Makie: Figure
+using Printf: @printf
 
 @automakie
 
@@ -69,8 +72,8 @@ function mk_ability_crosstab(con, csv_out, img_out)
                 a2.system AS system2,
                 (a1.ability - a2.ability) ** 2 AS sq_diff
             FROM
-                ability AS a1,
-                ability AS a2
+                ability_v AS a1,
+                ability_v AS a2
             WHERE a1.system < a2.system
             AND a1.items_answered = a2.items_answered
         )
@@ -92,8 +95,8 @@ function mk_item_score_crosstab(con, csv_out, img_out)
                 s2.system AS system2,
                 (unnest(s1.item_scores) - unnest(s2.item_scores)) ** 2 AS sq_diff
             FROM
-                item_scores AS s1,
-                item_scores AS s2
+                item_scores_v AS s1,
+                item_scores_v AS s2
             WHERE s1.system < s2.system
             AND s1.items_answered = s2.items_answered
         )
@@ -118,7 +121,7 @@ function RankingCrossTab(con)
         item_rankings.system AS system,
         item_rankings.item_rankings AS ranking,
         items_answered
-    FROM item_rankings
+    FROM item_rankings_v AS item_rankings
     """
     )
     df = DataFrame(result)
@@ -165,7 +168,7 @@ function FallbackRankingCrossTab(con)
         next_item.system AS system,
         next_item.next_item AS next_item,
         items_answered
-    FROM next_item
+    FROM next_item_v AS next_item
     """
     )
     next_item_df = DataFrame(result)
@@ -251,11 +254,95 @@ CSV file and a dendrogram image are saved.
 function generate_crosstabs(con, outdir)
     mk_ability_crosstab(con, crosstab_filenames(outdir, "ability")...)
     mk_item_score_crosstab(con, crosstab_filenames(outdir, "fscore")...)
-    crosstab = RankingCrossTab(con)
-    mk_simple_crosstab(corkendall, crosstab, crosstab_filenames(outdir, "ranked")...)
-    mk_simple_crosstab(sym_rr, crosstab, crosstab_filenames(outdir, "mrr")...)
+    #crosstab = RankingCrossTab(con)
+    #mk_simple_crosstab(corkendall, crosstab, crosstab_filenames(outdir, "ranked")...)
+    #mk_simple_crosstab(sym_rr, crosstab, crosstab_filenames(outdir, "mrr")...)
     crosstab = FallbackRankingCrossTab(con)
     mk_simple_crosstab(fallback_rr, crosstab, crosstab_filenames(outdir, "fullrr")...)
+end
+
+function likelihood_plot(con)
+    fig = Figure(size = (1000, 700))
+
+    (; items_answered) = columns(DBInterface.execute(con, "SELECT DISTINCT items_answered FROM likelihood_v"))
+    lsgrid = SliderGrid(
+        fig[1, 2][1, 1],
+        (label = "Time step", range = 0:(length(items_answered) - 1), format = "{:d}"),
+        width = 350,
+        height = 200
+    )
+
+    function get_series(time_step)
+        result = DBInterface.execute(con, "SELECT system, sample_points, likelihood FROM likelihood_v WHERE items_answered = $time_step")
+        df = DataFrame(result)
+        xs = df[1, "sample_points"]
+        ys = df[:, "likelihood"]
+        systems = df[:, "system"]
+        return (;systems, xs, ys)
+    end
+    ax = Axis(fig[1, 1])
+    leg = nothing
+    on(lsgrid.sliders[1].value) do time_step
+        current_data = get_series(time_step)
+        empty!(ax)
+        if leg !== nothing
+            delete!(leg)
+        end
+        for (idx, (system, ys)) in enumerate(zip(current_data.systems, current_data.ys))
+            lines!(ax, current_data.xs, ys, label = system, color = Cycled(idx))
+        end
+        leg = axislegend(ax)
+    end
+
+    fig
+end
+
+function ability_plot(con)
+    df = DataFrame(DBInterface.execute(con, "SELECT * FROM ability_v"))
+    df = ifelse.(ismissing.(df), NaN, df)
+    #Main.infiltrate(@__MODULE__, Base.@locals, @__FILE__, @__LINE__)
+    specs = (
+        AG.data(df) *
+        AG.mapping(:items_answered, :ability, color=:system => AG.nonnumeric, dodge_x = :system => AG.nonnumeric) *
+        AG.visual(AG.Lines)
+    )
+    AG.draw(
+        specs,
+        AG.scales(
+            DodgeX = (; width = 0.3),
+        );
+        axis=(
+            xlabel="Items answered",
+            xtickformat="{:.2f}",
+            ylabel="Ability"
+        ),
+        figure = (;
+            size = (1024, 768),
+        )
+    )
+end
+
+function next_item_plot(con)
+    df = DataFrame(DBInterface.execute(con, "SELECT * FROM next_item_v"))
+    specs = (
+        AG.data(df) *
+        AG.mapping(:items_answered, :next_item, color=:system => AG.nonnumeric, dodge_x = :system => AG.nonnumeric) *
+        AG.visual(AG.Lines)
+    )
+    AG.draw(
+        specs,
+        AG.scales(
+            DodgeX = (; width = 0.3),
+        );
+        axis=(
+            xlabel="Items answered",
+            xtickformat="{:.2f}",
+            ylabel="Next item"
+        ),
+        figure = (;
+            size = (1024, 768),
+        )
+    )
 end
 
 """
@@ -264,52 +351,75 @@ and generates plots for different quantities after different numbers of items
 answered.
 """
 function generate_plots(con, outdir)
-    df = DataFrame(DBInterface.execute(con, "SELECT * FROM ability"))
-    df = ifelse.(ismissing.(df), NaN, df)
-    specs = (
-        AG.data(df) *
-        AG.mapping(:items_answered, :ability, color=:system => AG.nonnumeric) *
-        AG.visual(AG.Lines)
-    )
-    fig = AG.draw(
-        specs;
-        axis=(
-            xlabel="Items answered",
-            xtickformat="{:.2f}",
-            ylabel="Ability"
-        ),
-        figure = (;
-            size = (1920, 1080),
-        )
-    )
-    save(joinpath(outdir, "ability.png"), fig)
-
-    df = DataFrame(DBInterface.execute(con, "SELECT * FROM next_item"))
-    specs = (
-        AG.data(df) *
-        AG.mapping(:items_answered, :next_item, color=:system => AG.nonnumeric) *
-        AG.visual(AG.Lines)
-    )
-    fig = AG.draw(
-        specs;
-        axis=(
-            xlabel="Items answered",
-            xtickformat="{:.2f}",
-            ylabel="Next item"
-        ),
-        figure = (;
-            size = (1920, 1080),
-        )
-    )
-    save(joinpath(outdir, "next_item.png"), fig)
+    save(joinpath(outdir, "ability.png"), ability_plot(con))
+    save(joinpath(outdir, "next_item.png"), next_item_plot(con))
 end
 
-function main(inf, outdir)
-    Base.Filesystem.mkpath(outdir)
+function next_item_accuracy(con, system_gold, system_test)
+    (; accuracy) = columns(DBInterface.execute(con,
+        """
+        SELECT
+            sum(n1.next_item = n2.next_item) / count(*) AS accuracy
+        FROM next_item_v AS n1,
+             next_item_v AS n2
+        WHERE n1.system = '$system_gold'
+          AND n2.system = '$system_test'
+          AND n1.items_answered = n2.items_answered
+        """
+    ))
+    return accuracy[1]
+end
+
+function report_matches(con)
+    (; systems) = DataFrame(DBInterface.execute(con, "SELECT DISTINCT system as systems FROM next_item_v"))
+    accs = []
+    for system in systems
+        local system_base
+        local other_system
+        if startswith(system, "catjl_catrcompat_")
+            system_base = system[length("catjl_catrcompat_") + 1:end]
+            other_system = "catr_" * system_base
+        elseif startswith(system, "catjl_mirtcatcompat_")
+            system_base = system[length("catjl_mirtcatcompat_") + 1:end]
+            other_system = "mirtcat_" * system_base
+        else
+            continue
+        end
+        acc = next_item_accuracy(con, system, other_system)
+        push!(accs, (acc, other_system))
+    end
+    sort!(accs)
+    for (acc, system_base) in accs
+        @printf "%6.2f\t%s\n" (acc * 100) system_base
+    end
+end
+
+function setup_views(con, filter_system)
+    where_clause = filter_system === nothing ? "" : "WHERE system SIMILAR TO '$filter_system'"
+    for table in ["ability", "item_scores", "next_item", "item_rankings", "likelihood"]
+        DuckDB.query(
+            con,
+            """
+            CREATE TEMP VIEW $(table)_v AS SELECT * FROM $table
+            $where_clause;
+            """
+        )
+    end
+end
+
+function setup_database(inf, filter_system=nothing)
     config = DuckDB.Config()
     DuckDB.set_config(config, "access_mode", "READ_ONLY")
     con = DBInterface.connect(DuckDB.DB, inf, config)
+    setup_views(con, filter_system)
+    return con
+end
+
+function main(inf, outdir; filter_system=nothing)
+    Base.Filesystem.mkpath(outdir)
+    con = setup_database(inf, filter_system)
     generate_crosstabs(con, outdir)
+    report_matches(con)
     generate_plots(con, outdir)
 end
 

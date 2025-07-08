@@ -13,7 +13,7 @@ using UUIDs: uuid4
 using Base64: base64encode
 using Base.Threads: nthreads
 using Base.Filesystem: mkpath
-using ComputerAdaptiveTesting.Aggregators: TrackedResponses, NullAbilityTracker, PriorAbilityEstimator, MeanAbilityEstimator
+using ComputerAdaptiveTesting.Aggregators: TrackedResponses, NullAbilityTracker, PosteriorAbilityEstimator, MeanAbilityEstimator
 using FittedItemBanks.DummyData: dummy_full, std_mv_normal, SimpleItemBankSpec, StdModel4PL, VectorContinuousDomain, BooleanResponse
 using ComputerAdaptiveTesting.Responses: BareResponses
 using PsychometricsBazaarBase.Integrators
@@ -168,7 +168,7 @@ function build_combtab()
 end
 
 function tuplify(strukt)
-  ntuple(i -> getfield(strukt, i), fieldcount(typeof(strukt))) 
+  ntuple(i -> getfield(strukt, i), fieldcount(typeof(strukt)))
 end
 
 function run_and_save(config, run_func)
@@ -200,13 +200,13 @@ function mk_ability_estimator(integrator_constructor, config, args...; kwargs...
     lo = repeat([-6.0], dim)
     hi = repeat([6.0], dim)
     integrator = integrator_constructor(lo, hi, args...; kwargs...)
-    MeanAbilityEstimator(PriorAbilityEstimator(std_mv_normal(dim)), integrator)
+    MeanAbilityEstimator(PosteriorAbilityEstimator(std_mv_normal(dim)), integrator)
 end
 
 AnyCubaIntegrator = Union{Val{:CubaVegasIntegrator}, Val{:CubaSuaveIntegrator}, Val{:CubaDivonneIntegrator}, Val{:CubaCuhreIntegrator}}
 
 function run_integrator(integrator::Type{<: Integrator}, responses::TrackedResponses, config, args...; kwargs...)
-    ability_estimator = mk_ability_estimator(integrator, config, args...; kwargs...) 
+    ability_estimator = mk_ability_estimator(integrator, config, args...; kwargs...)
     run_and_save(config, () -> ability_estimator(IntMeasurement(), responses))
 end
 

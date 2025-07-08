@@ -21,11 +21,11 @@ using Profile
 
 function main()
     integrator = preallocate(FunctionIntegrator(even_grid(-6.0, 6.0, 61)))
-    ability_estimator_prior = MeanAbilityEstimator(PriorAbilityEstimator(std_normal), integrator)
-    
-    state_criterion_prior = AbilityVarianceStateCriterion(ability_estimator_prior)
+    ability_estimator_prior = MeanAbilityEstimator(PosteriorAbilityEstimator(std_normal), integrator)
+
+    state_criterion_prior = AbilityVariance(ability_estimator_prior)
     item_criterion_prior = ExpectationBasedItemCriterion(ability_estimator_prior, state_criterion_prior)
-    mepv_prior = ItemStrategyNextItemRule(ExhaustiveSearch1Ply(false), item_criterion_prior)
+    mepv_prior = ItemCriterionRule(ExhaustiveSearch1Ply(false), item_criterion_prior)
 
     rng = Xoshiro(42)
     (item_bank, abilities, responses) = dummy_full(

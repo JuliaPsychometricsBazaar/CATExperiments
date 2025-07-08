@@ -33,7 +33,7 @@ function main()
     rng = Xoshiro(42)
     params = clumpy_4pl_item_bank(rng, 3, 10)
     integrator = even_grid(-6.0, 6.0, 13)
-    ability_estimator = MeanAbilityEstimator(PriorAbilityEstimator(std_normal), integrator)
+    ability_estimator = MeanAbilityEstimator(PosteriorAbilityEstimator(std_normal), integrator)
     next_item_rule = catr_next_item_aliases["MEPV"](ability_estimator)
     config = DecisionTreeGenerationConfig(;
         max_depth=UInt(2),
