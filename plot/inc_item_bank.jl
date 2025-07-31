@@ -29,7 +29,7 @@ function main(inf, outf)
         color=:system_name => (nonnumeric ∘ renamer([
             "catr" => "catR",
             "mirtcat" => "mirtCAT",
-            "catjl" => "ComputeAdaptiveTesting.jl",
+            "catjl" => "ComputerAdaptiveTesting.jl",
         ])) => "System"
     ) * (
         (
