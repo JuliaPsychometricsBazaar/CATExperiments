@@ -22,9 +22,9 @@ using Random: Random, Xoshiro
 using CATExperiments: write_rec, param, ctx
 using ComputerAdaptiveTesting: Stateful
 
-const lo = -6.0
-const hi = 6.0
-const pts = 121
+const lo = -4.0
+const hi = 4.0
+const pts = 33
 
 MirtCAT = RIrtWrappers.require_mirtcat()
 CatR = RIrtWrappers.require_catr()
