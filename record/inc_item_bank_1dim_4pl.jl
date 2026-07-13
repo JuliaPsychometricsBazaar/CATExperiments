@@ -9,6 +9,7 @@ using ComputerAdaptiveTesting.Aggregators: AbilityIntegrator,
 using ComputerAdaptiveTesting.NextItemRules: best_item, catr_next_item_aliases, PointResponseExpectation
 using CondaPkg: CondaPkg
 using Distributions: Distributions
+using FittedItemBanks.DummyData: dummy_full, std_normal, std_mv_normal
 using FittedItemBanks: FittedItemBanks, ItemBank4PL, ResponseType, SimpleItemBankSpec, responses, StdModel4PL, OneDimContinuousDomain, BooleanResponse
 using ItemResponseDatasets.VocabIQ: VocabIQ
 using JSON3: JSON3
@@ -16,7 +17,7 @@ using RCall: RCall
 using RIrtWrappers: RIrtWrappers
 using RIrtWrappers.Mirt: Mirt
 using Random: Random, Xoshiro
-using CATExperiments: write_info, RandomItemBanks , CatJLSystem, MirtCatSystem, SuperFastCatSystem
+using CATExperiments: open_rec_writer, write_info, RandomItemBanks , CatJLSystem, MirtCatSystem, SuperFastCatSystem
 using ComputerAdaptiveTesting.Stateful: StatefulCatRules
 
 MirtCat = RIrtWrappers.require_mirtcat()
@@ -28,9 +29,9 @@ num_questions = quick ? 10 : 10^8
 
 function item_bank_to_params(item_bank, num_items)
     return [
-        item_bank.inner_bank.inner_bank.difficulties[1:num_items],
-        item_bank.inner_bank.inner_bank.discriminations[1:num_items],
-        item_bank.inner_bank.guesses[1:num_items],
+        item_bank.inner_bank.difficulties[1:num_items],
+        item_bank.inner_bank.discriminations[1:num_items],
+        item_bank.guesses[1:num_items],
         item_bank.slips[1:num_items],
     ]
 end
@@ -68,7 +69,7 @@ function run_systems(rw, systems, num_items, params, responses; write=true)
 end
 
 function mk_catjl()
-    return (item_bank) -> {
+    return (item_bank) -> begin
         integrator = Integrators.even_grid(-6.0, 6.0, 61)
         lh_ability_est = LikelihoodAbilityEstimator()
         lh_grid_tracker = GriddedAbilityTracker(lh_ability_est, integrator)
@@ -80,7 +81,7 @@ function mk_catjl()
             termination_condition=RunForever(),
             ability_estimator=ability_estimator
         ), item_bank)
-    }
+    end
 end
 
 function main(outfn)

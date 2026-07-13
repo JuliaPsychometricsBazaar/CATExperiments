@@ -118,8 +118,16 @@ function runner_main(script)
     if endswith(args[1], ".sh")
         run(`$args`)
     else
-        include(projectdir(args[1]))
-        Base.invokelatest(main, args[2:end]...)
+        modname = replace(script, "/" => "__")
+        modsym = Symbol("RunnerScript_$(modname)")
+        @eval module $(modsym)
+            using DrWatson: projectdir
+            include(projectdir($(args[1])))
+        end
+        @eval begin
+            using .$(modsym): main
+            main($(args[2:end]...))
+        end
     end
 end
 
