@@ -125,8 +125,7 @@ function runner_main(script)
             include(projectdir($(args[1])))
         end
         @eval begin
-            using .$(modsym): main
-            main($(args[2:end]...))
+            $(Symbol("RunnerScript_$(modname)")).main($(args[2:end]...))
         end
     end
 end
