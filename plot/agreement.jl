@@ -63,14 +63,20 @@ end
 
 
 function mk_ability_crosstab(con, csv_out, img_out)
+    ability_type = DataFrame(DuckDB.query(con,
+        "SELECT typeof(ability) AS t FROM ability_v LIMIT 1"))[1, :t]
+    # Multidimensional abilities are stored as lists; parallel unnests in the
+    # same SELECT expand in lockstep, giving one row per dimension
+    sq_diff = endswith(ability_type, "[]") ?
+        "(unnest(a1.ability) - unnest(a2.ability)) ** 2" :
+        "(a1.ability - a2.ability) ** 2"
     crosstab = DuckDB.query(con,
-        # XXX: does unnest when its not an array?
         """
         WITH joined AS (
             SELECT
                 a1.system AS system1,
                 a2.system AS system2,
-                (a1.ability - a2.ability) ** 2 AS sq_diff
+                $sq_diff AS sq_diff
             FROM
                 ability_v AS a1,
                 ability_v AS a2
