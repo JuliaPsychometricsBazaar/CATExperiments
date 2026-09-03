@@ -1,5 +1,5 @@
 using ComputerAdaptiveTesting: ComputerAdaptiveTesting, Aggregators, CatRules,
-                               NextItemRules, Responses, Sim,
+                               NextItemRules, Responses, Sim, Stateful,
                                TerminationConditions
 using ComputerAdaptiveTesting.Aggregators: LikelihoodAbilityEstimator,
                                            MeanAbilityEstimator,
@@ -14,10 +14,10 @@ using ComputerAdaptiveTesting.NextItemRules: AbilityCovarianceStateMultiCriterio
                                              DeterminantScalarizer,
                                              DistributionResponseExpectation,
                                              PointResponseExpectation,
-                                             ScalarizedStateCriteron,
+                                             ScalarizedStateCriterion,
                                              TRuleItemCriterion,
-                                             TraceScalarizer,
-                                             mirtcat_quadpts
+                                             TraceScalarizer
+using ComputerAdaptiveTesting.Compat.MirtCAT: mirtcat_quadpts
 using ComputerAdaptiveTesting.Responses: BareResponses
 using ComputerAdaptiveTesting.TerminationConditions: RunForever
 using PsychometricsBazaarBase: Integrators, Optimizers
@@ -31,20 +31,16 @@ using CATExperiments: write_info, open_rec_writer
 using Random: Xoshiro
 using StatsBase: sample
 
-MirtCat = Base.get_extension(RIrtWrappers, :MirtCat)
-@assert MirtCat !== nothing
+# Missing method in ComputerAdaptiveTesting v0.4.1: run_comparison with the
+# default timeout=Inf builds a NullWatchdog, but start! only accepts WatchdogTask
+Comparison.start!(f, ::Comparison.NullWatchdog) = f()
+
+RIrtWrappersExt = Base.get_extension(RIrtWrappers, :ComputerAdaptiveTestingExt)
+@assert RIrtWrappersExt !== nothing
+MirtCat = RIrtWrappersExt.MirtCAT
 
 quick = "QUICK" in keys(ENV)
 num_questions = quick ? 10 : 200
-
-function item_bank_to_params(item_bank)
-    return [
-        item_bank.inner_bank.inner_bank.difficulties,
-        item_bank.inner_bank.inner_bank.discriminations,
-        item_bank.inner_bank.guesses,
-        item_bank.slips,
-    ]
-end
 
 function mk_2d_catjl_numtools()
     return (;
@@ -81,11 +77,11 @@ function mk_2d_catjl_components()
         dist_est = distribution_estimator(abil_est)
         est_next_item_rule_pairs[Symbol("$(abil_est_str)_mepv_det")] = (
             abil_est,
-            ScalarizedStateCriteron(AbilityCovarianceStateMultiCriterion(dist_est, numtools.matint), DeterminantScalarizer())
+            ScalarizedStateCriterion(AbilityCovarianceStateMultiCriterion(dist_est, numtools.matint), DeterminantScalarizer())
         )
         est_next_item_rule_pairs[Symbol("$(abil_est_str)_mepv_tr")] = (
             abil_est,
-            ScalarizedStateCriteron(AbilityCovarianceStateMultiCriterion(dist_est, numtools.matint), TraceScalarizer())
+            ScalarizedStateCriterion(AbilityCovarianceStateMultiCriterion(dist_est, numtools.matint), TraceScalarizer())
         )
     end
     return est_next_item_rule_pairs
@@ -138,19 +134,12 @@ function record_2d(outfn)
         responses[indices, 1]
     )
     strategy = ReplayResponsesExecutionStrategy(replay_responses)
-    item_bank_params = item_bank_to_params(item_bank)
-    mirtcat_params = MirtCat.params_to_mirt_4pl(hcat(
-        reshape(item_bank_params[1], :, 1),
-        item_bank_params[2]',
-        reshape(item_bank_params[3], :, 1),
-        reshape(item_bank_params[4], :, 1),
-    ))
 
     open_rec_writer(outfn) do rw
         run_comparison(CatComparisonConfig(
             rules=(;
                 build_2d_catjl_systems(item_bank)...,
-                build_2d_mirtcat_systems(mirtcat_params)...
+                build_2d_mirtcat_systems(item_bank)...
             ),
             strategy=strategy,
             callback=info -> write_info(rw, info),
