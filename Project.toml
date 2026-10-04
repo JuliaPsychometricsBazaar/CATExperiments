@@ -58,12 +58,13 @@ WGLMakie = "276b4fcb-3e11-5398-bf8b-a0c2d153d008"
 
 [sources]
 ComputerAdaptiveTesting = {path = "../ComputerAdaptiveTesting.jl"}
+FittedItemBanks = {path = "../FittedItemBanks.jl"}
 RIrtWrappers = {path = "../RIrtWrappers.jl"}
 SuperFastCat = {path = "../SuperFastCat"}
 
 [compat]
 Bonito = "4.0.3"
-CairoMakie = "0.14.0"
+CairoMakie = "0.15"
 DataFrames = "1.7.1"
 ElasticArrays = "1.2.12"
 LaTeXStrings = "1.4.0"
