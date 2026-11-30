@@ -8,6 +8,10 @@ using JSON3
 export param, ctx, write_rec
 
 
+function mk_cat end
+
+include("./mk_cat.jl")
+
 pclamp(x) = clamp.(x, 0.0, 1.0)
 abs_rand(rng, dist, dims...) = abs.(rand(rng, dist, dims...))
 clamp_rand(rng, dist, dims...) = pclamp.(rand(rng, dist, dims...))
