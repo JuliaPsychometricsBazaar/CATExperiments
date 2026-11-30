@@ -48,7 +48,7 @@ function write_next_item(rw, info)
 end
 
 systems = Dict(
-    [s => mk_cat(Val(:cat1d), Val(s)) for s in [:catjl, :catjllog, :mirtcat, :catr, :superfastcat]]...
+    [s => mk_cat(Val(:cat1d), Val(s)) for s in [:catjl, :catjllog, :catjlhybrid, :mirtcat, :catr, :superfastcat]]...
 )
 
 function main(outfn)

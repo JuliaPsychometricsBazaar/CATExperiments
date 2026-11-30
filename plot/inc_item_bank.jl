@@ -30,6 +30,7 @@ function main(inf, outf)
             "catr" => "catR",
             "mirtcat" => "mirtCAT",
             "catjllog" => "Log CAT.jl",
+            "catjlhybrid" => "Hybrid CAT.jl",
             "catjl" => "CAT.jl",
             "superfastcat" => "SuperFastCAT",
         ])) => "System"

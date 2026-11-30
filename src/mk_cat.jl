@@ -21,7 +21,7 @@ MirtCAT = RIrtWrappers.require_mirtcat()
 CatR = RIrtWrappers.require_catr()
 
 
-function mk_cat_jl(use_log)
+function mk_cat_jl(use_log, evaluation...)
     integrator = Integrators.even_grid(lo, hi, pts)
     if use_log
         ability_distribution = Aggregators.PosteriorAbilityEstimator(LogSpace())
@@ -29,7 +29,7 @@ function mk_cat_jl(use_log)
         ability_distribution = Aggregators.PosteriorAbilityEstimator()
     end
     tracker = Aggregators.AbilityTracker(
-        Aggregators.GriddedAbilityTracker, ability_distribution, integrator)
+        Aggregators.GriddedAbilityTracker, ability_distribution, integrator, evaluation...)
     ability_integrator = Aggregators.AbilityIntegrator(integrator, tracker)
     ability_estimator = Aggregators.MeanAbilityEstimator(ability_distribution, ability_integrator)
     next_item_rule = preallocate(
@@ -52,6 +52,7 @@ end
 
 mk_cat(::Val{:cat1d}, ::Val{:catjllog}) = mk_cat_jl(true)
 mk_cat(::Val{:cat1d}, ::Val{:catjl}) = mk_cat_jl(false)
+mk_cat(::Val{:cat1d}, ::Val{:catjlhybrid}) = mk_cat_jl(true, Aggregators.LinearEvaluation())
 
 function mk_cat(::Val{:cat1d}, ::Val{:mirtcat})
     function mk_cat(item_bank)
