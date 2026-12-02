@@ -4,9 +4,7 @@ using Random
 quick = "QUICK" in keys(ENV)
 
 PIPELINE_INFOS = [
-    (name="inc_item_bank_1dim_4pl", type="inc"),
     (name="inc_item_bank_2dim", type="inc"),
-    (name="inc_item_bank_nonparametric", type="inc"),
     (name="inc_item_bank_nu", type="inc"),
     (name="agreement_4pl", type="agree"),
     (name="agreement_2d", type="agree"),

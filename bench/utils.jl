@@ -1,5 +1,5 @@
 #=
-using JSON3
+using JSON: JSON
 
 
 struct RecWriter
@@ -22,7 +22,7 @@ end
 function write_rec(rw::RecWriter; kwargs...)
     out_rec = merge(reverse([rw.ctx..., kwargs])...)
     #@info "write_rec" out_rec
-    JSON3.write(rw.io, out_rec; allow_inf=true)
+    JSON.json(rw.io, out_rec; allownan=true)
     println(rw.io)
     flush(rw.io)
 end

@@ -1,35 +1,21 @@
-include("../record/inc_item_bank.jl")
-
+using CATExperiments: dummy_4pl, mk_cat
+using ComputerAdaptiveTesting: Stateful
+using ComputerAdaptiveTesting.Comparison: init_cat
 using Profile
-
+using Random: Xoshiro
 
 function profilecatsuperfastcat()
     Profile.init(; delay=0.00002)
-    rng = Xoshiro(42)
-    (full_item_bank, abilities, responses) = dummy_full(
-        rng,
-        SimpleItemBankSpec(StdModel4PL(), OneDimContinuousDomain(), BooleanResponse());
-        num_questions=100000,
-        num_testees=1
-    )
+    item_bank, _, responses = dummy_4pl(Xoshiro(42), 100000)
 
-    params = item_bank_to_params(full_item_bank, 100000)
-    systems = [mk_system(params, responses) for mk_system in [
-        CatJLSystem,
-        SuperFastCatSystem
-    ]]
-
-    ## ComputerAdaptiveTesting.jl
-    Profile.clear()
-    @profile begin
-        systems[1]()
+    for name in (:catjl, :superfastcat)
+        cat = init_cat(mk_cat(Val(:cat1d), Val(name)), item_bank)
+        for index in 1:10
+            Stateful.add_response!(cat, index, responses[index, 1])
+        end
+        Stateful.next_item(cat)
+        Profile.clear()
+        @profile Stateful.next_item(cat)
+        VSCodeServer.view_profile()
     end
-    VSCodeServer.view_profile()
-
-    ## superfastcat
-    Profile.clear()
-    @profile begin
-        systems[2]()
-    end
-    VSCodeServer.view_profile()
 end

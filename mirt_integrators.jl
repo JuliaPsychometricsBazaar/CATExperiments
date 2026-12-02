@@ -7,7 +7,7 @@ It should probably be updated or mothballed.
 """
 using StatsBase: rle
 import Random
-import JSON3
+import JSON: JSON
 import Measurements
 using UUIDs: uuid4
 using Base64: base64encode
@@ -189,7 +189,7 @@ function run_and_save(config, run_func)
                 result[fieldname] = timing[fieldname]
             end
             @info "result" result
-            JSON3.write(f, result)
+            JSON.json(f, result)
             write(f, b"\n")
         end
     end

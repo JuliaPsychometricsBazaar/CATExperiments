@@ -28,7 +28,6 @@ GLMakie = "e9467ef8-e4e7-5192-8a1a-b1aee30e663a"
 ItemResponseDatasets = "e47bb625-2913-44fb-8b24-b88572ac4ea9"
 IterTools = "c8e1da08-722c-5040-9ed9-7db0dc04731e"
 JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
-JSON3 = "0f8b85d8-7281-11e9-16c2-39a750bddbf1"
 LaTeXStrings = "b964fa9f-0449-5b57-a5c2-d3ea65f4040f"
 LibCURL_jll = "deac9b47-8bc7-5906-a0fe-35ac56dc84c0"
 Loess = "4345ca2d-374a-55d4-8d30-97f9976e7612"
@@ -63,10 +62,12 @@ RIrtWrappers = {path = "../RIrtWrappers.jl"}
 SuperFastCat = {path = "../SuperFastCat"}
 
 [compat]
+AlgebraOfGraphics = "0.13.2"
 Bonito = "4.0.3"
 CairoMakie = "0.15"
 DataFrames = "1.7.1"
 ElasticArrays = "1.2.12"
+JSON = "1.4"
 LaTeXStrings = "1.4.0"
 LibCURL_jll = "8.6.0"
 MakiePublication = "0.4.3"

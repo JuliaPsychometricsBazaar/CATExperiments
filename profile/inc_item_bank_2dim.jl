@@ -1,25 +1,18 @@
-include("../record/inc_item_bank_2dim.jl")
-
+using CATExperiments: dummy_4pl, mk_cat
+using ComputerAdaptiveTesting: Stateful
+using ComputerAdaptiveTesting.Comparison: init_cat
 using Profile
-
+using Random: Xoshiro
 
 function main()
-    rng = Xoshiro(42)
-    (full_item_bank, abilities, responses) = dummy_full(
-        rng,
-        SimpleItemBankSpec(StdModel4PL(), VectorContinuousDomain(), BooleanResponse()),
-        2;
-        num_questions=1000,
-        num_testees=1
-    )
-
-    params = item_bank_to_params(full_item_bank, 1000)
-    system = CatJLSystem(params, responses)
-
-    ## ComputerAdaptiveTesting.jl
-    Profile.clear()
-    @profile begin
-        system()
+    item_bank, _, responses = dummy_4pl(Xoshiro(42), 1000, 2)
+    cat = init_cat(mk_cat(Val(:cat2d), Val(:catjl)), item_bank)
+    for index in 1:10
+        Stateful.add_response!(cat, index, responses[index, 1])
     end
+
+    Stateful.next_item(cat)
+    Profile.clear()
+    @profile Stateful.next_item(cat)
     VSCodeServer.view_profile()
 end

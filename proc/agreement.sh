@@ -3,7 +3,6 @@
 rm -f $2
 ./bin/duckdb $2 <<SQL
 PRAGMA enable_progress_bar;
-INSTALL 'json';
 LOAD 'json';
 
 CREATE TEMP TABLE results AS SELECT * FROM read_ndjson_auto('$1');

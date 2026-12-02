@@ -23,6 +23,7 @@ function main(inf, outf)
     df[!, :time] = Float64.(df[!, :time])
     CairoMakie.activate!()
     set_theme!(theme_jss())
+    # Small timing series can have zero residual degrees of freedom.
     specs = data(df) * mapping(
         :num_items => "Number of items",
         :time => "Runtime",
@@ -36,7 +37,7 @@ function main(inf, outf)
         ])) => "System"
     ) * (
         (
-            mapping(; linewidth = direct(0.1)) * smooth()
+            mapping(; linewidth = direct(0.1)) * smooth(; interval=nothing)
         ) + visual(Scatter)
     )
 
